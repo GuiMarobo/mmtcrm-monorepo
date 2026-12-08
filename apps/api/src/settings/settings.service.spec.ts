@@ -354,8 +354,6 @@ describe('SettingsService', () => {
     );
   });
 
-  // RS1: a autorização é do RolesGuard global, a partir do @Roles de cada
-  // rota. O guard real roda contra os handlers do controller.
   describe('perfis (RS1)', () => {
     const guard = new RolesGuard(new Reflector());
 

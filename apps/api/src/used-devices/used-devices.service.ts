@@ -18,15 +18,11 @@ import { fromCents } from '../negotiations/negotiation-item-response';
 import { amountDue } from './amount-due';
 import { currentStoreMonth } from '../common/store-time';
 
-// RD3: a série é comparada e gravada como o sku — sem espaços nas pontas e em
-// maiúsculas —, para que "f2lx " e "F2LX" contem como o mesmo aparelho.
 export const normalizeSerialNumber = (serialNumber: string) =>
   serialNumber.trim().toUpperCase();
 
 const IMEI_PATTERN = /^\d{15}$/;
 
-// Aparelho de Negociação excluída some junto (RD14), mesmo que a cascata
-// lógica ainda não o tenha marcado.
 const LIVE_DEVICE = {
   ...NOT_DELETED,
   negotiation: NOT_DELETED,
@@ -71,8 +67,6 @@ const toResponse = (device: UsedDeviceRow) => ({
   createdBy: device.createdBy,
 });
 
-// RD16: o lado do Técnico lê da Negociação só o Cliente, o Vendedor e a
-// situação — nunca os itens nem os valores.
 const queueDeviceSelect = {
   ...usedDeviceSelect,
   negotiation: {
@@ -103,9 +97,6 @@ const serialHistorySelect = {
   estimatedValue: true,
 } satisfies Prisma.UsedDeviceSelect;
 
-// RD15: o padrão é a fila de trabalho — pendentes de Negociações Abertas, na
-// ordem de chegada. Os demais filtros são consulta, o mais recente primeiro,
-// e mostram também os aparelhos de Negociações fechadas.
 const queueWhere = (
   status: UsedDeviceQueueFilter,
 ): Prisma.UsedDeviceWhereInput => {
@@ -139,8 +130,6 @@ const requiredText = (value: string, field: string) => {
   return trimmed;
 };
 
-// RD2: IMEI é opcional; em branco conta como ausente. Informado, são 15
-// dígitos.
 const normalizeImei = (imei: string | null | undefined) => {
   const trimmed = imei?.trim();
   if (!trimmed) return null;
@@ -150,8 +139,6 @@ const normalizeImei = (imei: string | null | undefined) => {
   return trimmed;
 };
 
-// RD1/RD4/RD5: o aparelho só nasce e só muda com a Negociação Aberta. Ganha
-// ou Perdida, reabre-se a Negociação, como nos itens.
 const ensureOpen = (
   status: string,
   message = 'Só é possível alterar os aparelhos na troca de uma negociação em aberto',
@@ -187,9 +174,6 @@ export class UsedDevicesService {
     return device;
   }
 
-  // RD1–RD3: só nasce dentro de uma Negociação Aberta e sempre aguardando
-  // avaliação. Série repetida não bloqueia: a resposta diz quantas vezes ela
-  // já apareceu, e a tela avisa.
   async create(
     negotiationId: number,
     dto: CreateUsedDeviceDto,
@@ -218,8 +202,6 @@ export class UsedDevicesService {
     });
   }
 
-  // Lista da aba Troca: todos os não excluídos, na ordem do cadastro, com o
-  // Saldo a pagar para o rodapé.
   async findByNegotiation(negotiationId: number) {
     const negotiation = await this.ensureNegotiationExists(negotiationId);
 
@@ -237,9 +219,6 @@ export class UsedDevicesService {
     };
   }
 
-  // RD4: depois da avaliação, modelo e série ficam presos ao aparelho que o
-  // Técnico examinou. PATCH parcial: modelo e série nulos contam como
-  // ausentes; só o IMEI, que é opcional, pode ser limpo.
   async update(id: number, dto: UpdateUsedDeviceDto) {
     const data: Prisma.UsedDeviceUpdateInput = {};
     if (dto.model != null) data.model = requiredText(dto.model, 'o modelo');
@@ -250,8 +229,6 @@ export class UsedDevicesService {
     }
     if (dto.imei !== undefined) data.imei = normalizeImei(dto.imei);
 
-    // A conferência e a escrita ficam na mesma transação, para que uma
-    // conversão ou avaliação entre as duas não deixe passar a edição.
     const updated = await this.prisma.$transaction(async (tx) => {
       const device = await this.ensureExists(id, tx);
       ensureOpen(device.negotiation.status);
@@ -269,8 +246,6 @@ export class UsedDevicesService {
     return toResponse(updated);
   }
 
-  // RD5: o Cliente pode desistir da troca a qualquer momento da tratativa,
-  // qualquer que seja o resultado da avaliação.
   async remove(id: number) {
     const removed = await this.prisma.$transaction(async (tx) => {
       const device = await this.ensureExists(id, tx);
@@ -297,9 +272,6 @@ export class UsedDevicesService {
     return { devices: devices.map(toQueueResponse) };
   }
 
-  // RD17: Aguardando avaliação é o tamanho da fila padrão (RD15). Recebidos no
-  // mês são os aparelhos que de fato entraram na loja: avaliados, numa
-  // Negociação ganha neste mês. Reabrir a Negociação a tira da conta.
   async summary() {
     const [awaiting, received] = await Promise.all([
       this.prisma.usedDevice.count({
@@ -329,8 +301,6 @@ export class UsedDevicesService {
     };
   }
 
-  // O histórico da série são os outros aparelhos não excluídos com a mesma
-  // série normalizada, para o Técnico avaliar sabendo que o aparelho voltou.
   async findOne(id: number) {
     const device = await this.prisma.usedDevice.findFirst({
       where: { id, ...LIVE_DEVICE },
@@ -358,9 +328,6 @@ export class UsedDevicesService {
     };
   }
 
-  // RD6/RD8: o valor estimado é o Valor de troca (RD10). Reavaliar sobrescreve
-  // tudo, inclusive um aparelho recusado, e passa a responder quem avaliou por
-  // último.
   async evaluate(id: number, dto: EvaluateUsedDeviceDto, evaluatorId: number) {
     if (dto.icloudUnlocked !== true) {
       throw new BadRequestException(
@@ -384,8 +351,6 @@ export class UsedDevicesService {
     });
   }
 
-  // RD7/RD8: o laudo é o motivo. A recusa limpa o que a avaliação gravou, para
-  // que um valor antigo não sobreviva num aparelho que não entra no saldo.
   async refuse(id: number, dto: RefuseUsedDeviceDto, evaluatorId: number) {
     const report = optionalText(dto.report);
     if (!report) {
@@ -403,15 +368,12 @@ export class UsedDevicesService {
     });
   }
 
-  // A conferência da situação e a escrita ficam na mesma transação, para que
-  // uma conversão entre as duas não deixe passar a avaliação.
   private async recordEvaluation(
     id: number,
     data: Prisma.UsedDeviceUncheckedUpdateInput,
   ) {
     const updated = await this.prisma.$transaction(async (tx) => {
       const device = await this.ensureExists(id, tx);
-      // RD9: avaliar e recusar só com a Negociação Aberta.
       ensureOpen(
         device.negotiation.status,
         'Só é possível avaliar aparelhos de uma negociação em aberto. Reabra a negociação para alterar a avaliação',

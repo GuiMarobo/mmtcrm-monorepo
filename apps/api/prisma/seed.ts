@@ -33,9 +33,6 @@ async function seedAdmin() {
   console.log('Admin criado com sucesso:', email);
 }
 
-// Spec 011 / RQ7: a linha da loja e as 12 taxas existem desde o primeiro boot,
-// para a emissão de Orçamento nunca depender de o ADMIN ter aberto a tela.
-// Idempotente: só cria o que falta e nunca sobrescreve o que o ADMIN mudou.
 async function seedSettings() {
   await prisma.companySettings.upsert({
     where: { id: 1 },

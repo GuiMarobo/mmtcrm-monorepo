@@ -3,14 +3,11 @@ import type { ValidationOptions } from 'class-validator';
 
 const digitsOf = (value: string) => value.replace(/\D/g, '');
 
-// Conta só os dígitos: o formulário manda o telefone limpo, mas a importação
-// CSV pode trazer "(11) 99999-9999" — os dois precisam passar.
 export function isBrazilianPhone(value: unknown): boolean {
   if (typeof value !== 'string') return false;
   const digits = digitsOf(value);
   if (digits.length !== 10 && digits.length !== 11) return false;
   if (/^(\d)\1+$/.test(digits)) return false;
-  // DDD vai de 11 a 99; celular (11 dígitos) sempre começa com 9.
   if (Number(digits.slice(0, 2)) < 11) return false;
   return digits.length === 10 || digits[2] === '9';
 }
@@ -32,7 +29,6 @@ export function isCnpj(value: unknown): boolean {
   if (typeof value !== 'string') return false;
   const cnpj = digitsOf(value);
   if (cnpj.length !== 14 || /^(\d)\1{13}$/.test(cnpj)) return false;
-  // Pesos 5..2 e depois 9..2 (12 dígitos); o segundo dígito começa em 6.
   const checkDigit = (length: number) => {
     let sum = 0;
     let weight = length - 7;
@@ -90,8 +86,6 @@ export function IsCnpj(options?: ValidationOptions) {
   );
 }
 
-// Nome de pessoa: letras (com acento), espaço, hífen e apóstrofo — "Ana-Clara",
-// "João D'Ávila". Número e símbolo (/, !, @…) não entram.
 export const PERSON_NAME_PATTERN = /^[\p{L}][\p{L}\s'-]*$/u;
 
 export function isPersonName(value: unknown): boolean {
@@ -115,7 +109,5 @@ export function IsPersonName(options?: ValidationOptions) {
   );
 }
 
-// O CPF é gravado só com dígitos. Sem isso, "529.982.247-25" (importação) e
-// "52998224725" (formulário) passavam pelo índice único como CPFs diferentes.
 export const toDigits = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.replace(/\D/g, '') : value;

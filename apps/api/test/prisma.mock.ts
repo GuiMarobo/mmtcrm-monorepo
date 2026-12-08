@@ -35,8 +35,6 @@ export interface MockPrisma {
   $queryRaw: jest.Mock;
 }
 
-// $transaction recebe ou uma função (roda com o próprio mock como `tx`) ou um
-// array de promessas (Promise.all) — cobre os dois usos do Prisma no projeto.
 export function createMockPrisma(): MockPrisma {
   const prisma = {
     order: model(),
@@ -67,7 +65,5 @@ export function createMockPrisma(): MockPrisma {
 export const asPrismaService = (mock: MockPrisma): PrismaService =>
   mock as unknown as PrismaService;
 
-// Lê, já tipado, um argumento de uma chamada registrada pelo mock — evita o
-// `any` propagado por `mock.calls[i][j]` nos specs.
 export const callArg = <T>(mock: jest.Mock, call = 0, arg = 0): T =>
   mock.mock.calls[call][arg] as T;

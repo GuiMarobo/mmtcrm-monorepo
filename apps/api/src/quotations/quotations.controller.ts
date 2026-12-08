@@ -13,8 +13,6 @@ import { RoleEnum } from '../users/dto/create-user.dto';
 import { IssueQuotationDto } from './dto/issue-quotation.dto';
 import { QuotationsService } from './quotations.service';
 
-// RQ3: ADMIN e VENDEDOR, sem restrição de responsável. RQ8: o Orçamento é
-// imutável — não existe rota de edição nem de exclusão.
 @ApiBearerAuth()
 @Roles(RoleEnum.ADMIN, RoleEnum.VENDEDOR)
 @Controller()

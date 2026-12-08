@@ -4,21 +4,15 @@ import { PrismaService } from '../prisma/prisma.service';
 import { ReplaceCompanySettingsDto } from './dto/replace-company-settings.dto';
 import { ReplaceInstallmentRatesDto } from './dto/replace-installment-rates.dto';
 
-// A configuração da loja é uma linha só, de id fixo (garantida pelo seed).
 const COMPANY_ID = 1;
 
 export const INSTALLMENT_OPTIONS = 12;
 
-// RQ7: configuração ausente nunca recusa a emissão. Sem a linha da loja valem
-// 7 dias de validade; parcela sem taxa cadastrada vale 0%. A leitura completa o
-// que falta sem gravar nada — garantir as linhas é trabalho do seed.
 export const DEFAULT_VALIDITY_DAYS = 7;
 
-// RS3: faixa que impede publicar uma validade absurda por engano.
 export const MIN_VALIDITY_DAYS = 1;
 export const MAX_VALIDITY_DAYS = 90;
 
-// RS3: taxa acima de 100% ou negativa é número absurdo publicado por engano.
 export const MIN_RATE_PERCENT = 0;
 export const MAX_RATE_PERCENT = 100;
 
@@ -110,8 +104,6 @@ export class SettingsService {
   }
 
   async replaceInstallmentRates(dto: ReplaceInstallmentRatesDto) {
-    // RS2: a tabela é escrita inteira. Um conjunto que não seja exatamente
-    // 1x..12x, cada um uma vez, deixaria a simulação com buraco ou duplicata.
     const covered = new Set(dto.rates.map((rate) => rate.installments));
     const coversAll =
       dto.rates.length === INSTALLMENT_OPTIONS &&

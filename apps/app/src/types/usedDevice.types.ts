@@ -70,7 +70,6 @@ export interface UsedDeviceQueue {
   devices: QueueUsedDevice[]
 }
 
-// RD17: as duas métricas da tela, calculadas no backend.
 export interface ReceivedThisMonth {
   count: number
   value: number

@@ -38,7 +38,6 @@ export class ErasureService {
       );
     }
 
-    // Negociação excluída logicamente continua sendo obrigação fiscal, então conta.
     const history = await this.prisma.negotiation.count({
       where: { clientId: id },
     });
@@ -62,9 +61,6 @@ export class ErasureService {
           },
         });
 
-        // RN12 / ADR 0012: a eliminação também apaga as observações comerciais do
-        // titular — de todas as Negociações e Pedidos, inclusive os excluídos
-        // logicamente (por isso sem filtro NOT_DELETED), na mesma transação.
         const negotiations = await tx.negotiation.findMany({
           where: { clientId: id },
           select: { id: true },

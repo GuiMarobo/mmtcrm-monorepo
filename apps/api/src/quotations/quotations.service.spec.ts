@@ -23,7 +23,6 @@ import {
 
 const decimal = (value: string) => ({ toString: () => value });
 
-// 12h em Brasília: "hoje" é 2026-09-22 para a loja.
 const NOW = new Date('2026-09-22T15:00:00Z');
 
 const negotiationRow = (overrides: Record<string, unknown> = {}) => ({
@@ -40,8 +39,6 @@ const product = (id: string, name: string) => ({
   deletedAt: null,
 });
 
-// Os dois itens da Negociação 3: 2 × R$ 600,00 com 10% (subtotal 1.080,00) e
-// 1 × R$ 30,00 com R$ 10,00 de desconto (subtotal 20,00). Total à vista 1.100,00.
 const negotiationItemRows = () => [
   {
     id: 10,
@@ -93,7 +90,6 @@ type CreateArg = {
   };
 };
 
-// Aparelho na troca da Negociação 3, como o banco devolve.
 const usedDeviceRow = (overrides: Record<string, unknown> = {}) => ({
   id: 40,
   model: 'iPhone 12 128 GB',
@@ -110,8 +106,6 @@ describe('QuotationsService', () => {
   let service: QuotationsService;
   let prisma: MockPrisma;
 
-  // O banco devolve o que foi gravado: a linha lida depois da criação é
-  // montada a partir do `data` do create, com o id que o banco daria.
   const storeCreatedQuotation = (id = 7) => {
     prisma.quotation.create.mockImplementation(() => Promise.resolve({ id }));
     prisma.quotation.update.mockImplementation(
@@ -290,9 +284,7 @@ describe('QuotationsService', () => {
       const result = await issue({ installments: 12, ratePercent: 3.33 });
 
       const { data } = callArg<CreateArg>(prisma.quotation.create);
-      // 999,99 × 1,0333 = 1.033,289667 → 1.033,29
       expect(data.totalWithInterest).toBe(1033.29);
-      // 103.329 ÷ 12 = 8.610 centavos, resíduo 9
       expect(result.installmentValue).toBe(86.1);
       expect(result.firstInstallmentValue).toBe(86.19);
     });
@@ -340,7 +332,6 @@ describe('QuotationsService', () => {
     });
 
     it('"hoje" é o dia da loja em Brasília, não o do servidor em UTC', async () => {
-      // 22h de 22/09 em Brasília = 01h de 23/09 em UTC.
       jest.setSystemTime(new Date('2026-09-23T01:00:00Z'));
 
       await expect(issue({ validUntil: '2026-09-23' })).resolves.toMatchObject({
@@ -485,8 +476,6 @@ describe('QuotationsService', () => {
     });
   });
 
-  // RD12 (spec 007): o Orçamento reflete a troca. A emissão espera as
-  // avaliações, recusa saldo negativo, congela os avaliados e parcela o saldo.
   describe('issue com aparelho na troca (RD12)', () => {
     it('recusa com 409 aparelho aguardando avaliação, nomeando-o, sem gravar', async () => {
       prisma.usedDevice.findMany.mockResolvedValue([
@@ -573,7 +562,6 @@ describe('QuotationsService', () => {
     });
 
     it('parcela sobre o Saldo a pagar e mantém o total à vista dos itens', async () => {
-      // 1.100,00 − 300,00 = 800,00; 10x a 5% = 840,00.
       prisma.usedDevice.findMany.mockResolvedValue([usedDeviceRow()]);
 
       const result = await issue({ installments: 10 });
@@ -601,7 +589,6 @@ describe('QuotationsService', () => {
     });
 
     it('parcela base truncada sobre o saldo, com o resíduo na primeira', async () => {
-      // 1.100,00 − 100,01 = 999,99; 12x a 3,33% = 1.033,29 → 86,10 e 86,19.
       prisma.usedDevice.findMany.mockResolvedValue([
         usedDeviceRow({ estimatedValue: decimal('100.01') }),
       ]);
@@ -729,7 +716,6 @@ describe('QuotationsService', () => {
       const issued = await issue({ installments: 10 });
       const { data } = callArg<CreateArg>(prisma.quotation.create);
 
-      // A Negociação segue viva: o VENDEDOR troca preço e quantidade depois.
       prisma.negotiationItem.findMany.mockResolvedValue([
         {
           ...negotiationItemRows()[0],
@@ -942,7 +928,6 @@ describe('QuotationsService', () => {
       const issued = await issue({ installments: 10 });
       const { data } = callArg<CreateArg>(prisma.quotation.create);
 
-      // O Técnico reavalia para 900,00 e o Vendedor remove outro aparelho.
       prisma.usedDevice.findMany.mockResolvedValue([
         usedDeviceRow({ estimatedValue: decimal('900.00') }),
       ]);
@@ -986,8 +971,6 @@ describe('QuotationsService', () => {
     });
   });
 
-  // RQ3: a autorização é do RolesGuard global, a partir do @Roles do
-  // controller — sem restrição de responsável.
   describe('perfis (RQ3)', () => {
     const guard = new RolesGuard(new Reflector());
 
