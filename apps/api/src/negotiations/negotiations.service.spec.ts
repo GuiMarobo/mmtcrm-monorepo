@@ -39,8 +39,6 @@ const negotiationRow = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-// Aparelho na troca como `convert` e o detalhe o leem: a situação e o valor
-// para o saldo, modelo e série para a mensagem de recusa (RD11).
 const tradeIn = (
   evaluationStatus: 'AGUARDANDO' | 'AVALIADO' | 'RECUSADO',
   estimatedValue: string | null = null,
@@ -54,8 +52,6 @@ const tradeIn = (
   ...device,
 });
 
-// Item como `convert` o lê: quantidade e o Produto com nome, saldo (RB2) e
-// marca de exclusão (RB3).
 const convertItem = (
   productId: string,
   quantity: number,
@@ -757,10 +753,6 @@ describe('NegotiationsService', () => {
     });
   });
 
-  // RN12 / ADR 0012: a anonimização LGPD não congela o ciclo comercial. As
-  // transições e a edição de uma Negociação existente seguem liberadas — só o
-  // cadastro pessoal e abrir/transferir Negociação para o titular continuam
-  // bloqueados. `ensureClientEditable` faz exatamente uma query de client.
   describe('LGPD não bloqueia o ciclo comercial (RN12)', () => {
     beforeEach(() => {
       prisma.negotiation.update.mockResolvedValue({});
@@ -1864,7 +1856,6 @@ describe('NegotiationsService', () => {
     const { PERCENTUAL, VALOR } = DiscountTypeEnum;
     const OVER_LIMIT =
       'Desconto acima de 15% exige administrador: o desconto do Produto iPhone 15 Pro (IP15P-256) passa de 15% da linha';
-    // Item com 20% dado antes por um ADMIN.
     const adminDiscountedItem = {
       id: 10,
       productId: 'p1',

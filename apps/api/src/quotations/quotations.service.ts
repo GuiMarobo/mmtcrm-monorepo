@@ -31,7 +31,6 @@ import {
 } from './installment-pricing';
 import { storeToday } from '../common/store-time';
 
-// RQ5: a validade vai de amanhã a hoje + 90 dias.
 const MAX_VALIDITY_AHEAD_DAYS = 90;
 
 const toDate = (isoDate: string) => new Date(`${isoDate}T00:00:00Z`);
@@ -71,9 +70,6 @@ type QuotationRow = Prisma.QuotationGetPayload<{
   select: typeof quotationSelect;
 }>;
 
-// Os itens congelados têm o mesmo formato do item da Negociação: nome e código
-// do Produto lidos do catálogo (RI2), preço e desconto como gravados. As
-// trocas são só o que foi copiado na emissão (RD12).
 const quotationWithItemsSelect = {
   ...quotationSelect,
   items: {
@@ -96,8 +92,6 @@ type QuotationWithItemsRow = Prisma.QuotationGetPayload<{
   select: typeof quotationWithItemsSelect;
 }>;
 
-// RQ12: o documento não guarda Cliente nem vendedor — lê os dois pela
-// Negociação na hora, e a anonimização da LGPD aparece sem código novo.
 const quotationDetailSelect = {
   ...quotationWithItemsSelect,
   negotiation: {
@@ -115,8 +109,6 @@ export class QuotationsService {
     private readonly settings: SettingsService,
   ) {}
 
-  // Valor da parcela e "Vencido" não são guardados: derivam do que está
-  // congelado, na leitura (RQ10).
   private toResponse(quotation: QuotationRow) {
     const totalWithInterest = Number(quotation.totalWithInterest);
     const { installmentCents, firstInstallmentCents } = splitInstallments(
@@ -141,8 +133,6 @@ export class QuotationsService {
     };
   }
 
-  // O saldo sai do total à vista e das trocas congeladas, nunca dos aparelhos
-  // atuais: reavaliar depois não muda o papel (RD12 / ADR 0017).
   private toResponseWithItems(quotation: QuotationWithItemsRow) {
     const { items, tradeIns, ...rest } = quotation;
     const { tradeInTotalCents, amountDueCents } = frozenAmountDue(
@@ -173,9 +163,6 @@ export class QuotationsService {
     return negotiation;
   }
 
-  // RD12: o papel não pode omitir a troca que o Cliente espera — nenhum
-  // aparelho aguardando avaliação e o Saldo a pagar não negativo. Devolve os
-  // avaliados, que são os que a emissão congela; recusado fica de fora.
   private async resolveTradeInsForIssue(
     tx: Prisma.TransactionClient,
     negotiationId: number,
@@ -197,7 +184,6 @@ export class QuotationsService {
     return { amountDueCents, evaluatedDevices };
   }
 
-  // RQ5: faixas conferidas antes de ler qualquer coisa.
   private assertValidPayload(dto: IssueQuotationDto) {
     if (
       !Number.isInteger(dto.installments) ||
@@ -232,10 +218,6 @@ export class QuotationsService {
     }
   }
 
-  // RQ4/RQ6/RQ7: o Orçamento é a foto da Negociação agora. Os itens são
-  // copiados (nunca recalculados do catálogo), os totais saem daqui, e a taxa e
-  // a validade vêm do payload ou, na falta, da configuração — que por sua vez
-  // cai em 0% e 7 dias quando o ADMIN nunca a gravou.
   async issue(negotiationId: number, dto: IssueQuotationDto, authorId: number) {
     this.assertValidPayload(dto);
 
@@ -250,8 +232,6 @@ export class QuotationsService {
       dto.validUntil ??
       addDays(storeToday(), settings.company.defaultValidityDays);
 
-    // RQ11: só lê a Negociação e grava o Orçamento — não muda situação, não
-    // toca Pedido, estoque nem aparelhos, não trava a edição dos itens.
     const quotation = await this.prisma.$transaction(async (tx) => {
       const negotiation = await this.ensureNegotiationExists(negotiationId, tx);
       if (negotiation.status !== 'ABERTA') {
@@ -283,15 +263,11 @@ export class QuotationsService {
       );
       const { amountDueCents, evaluatedDevices } =
         await this.resolveTradeInsForIssue(tx, negotiationId, cashCents);
-      // O total à vista continua sendo o dos itens; o parcelamento é sobre o
-      // Saldo a pagar (spec 007).
       const totalCents = totalWithInterestCents(
         amountDueCents,
         toCents(ratePercent),
       );
 
-      // O código usa o id, que só existe depois do insert (ORC-7, no padrão
-      // de PED-7). Os dois passos estão na mesma transação.
       const { id } = await tx.quotation.create({
         data: {
           negotiationId,
@@ -333,8 +309,6 @@ export class QuotationsService {
     return this.toResponseWithItems(quotation);
   }
 
-  // O mesmo papel sempre: itens, preços e taxa do dia da emissão. Vencido
-  // continua consultável e reexportável (RQ10).
   async findOne(id: number) {
     const quotation = await this.prisma.quotation.findFirst({
       where: { id, negotiation: NOT_DELETED },
@@ -354,8 +328,6 @@ export class QuotationsService {
     };
   }
 
-  // RQ9: todos os emitidos valem ao mesmo tempo — a lista é só do mais novo
-  // para o mais antigo, sem filtro. Negociação já decidida continua listando.
   async findByNegotiation(negotiationId: number) {
     await this.ensureNegotiationExists(negotiationId);
 

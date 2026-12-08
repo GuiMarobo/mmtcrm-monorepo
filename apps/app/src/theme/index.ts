@@ -39,6 +39,8 @@ export const theme = createTheme({
     subtitle1: { fontSize: 14, fontWeight: 600 },
     subtitle2: { fontSize: 12.5, fontWeight: 600 },
     caption: { fontSize: 12 },
+    overline: { fontSize: 11.5, fontWeight: 700, letterSpacing: '0.06em', lineHeight: 1.5 },
+    h4: { fontSize: 30, fontWeight: 700, letterSpacing: '-0.02em' },
     button: { fontSize: 13, fontWeight: 600, textTransform: 'none' },
   },
   components: {
@@ -204,6 +206,7 @@ export const theme = createTheme({
         columnHeader: {
           padding: '0 16px',
           '&:focus, &:focus-within': { outline: 'none' },
+          '&.MuiDataGrid-columnHeaderCheckbox': { padding: 0 },
         },
         columnHeaderTitle: { fontSize: 11.5, fontWeight: 600, color: '#8a8f98' },
         columnSeparator: { display: 'none' },
@@ -215,6 +218,7 @@ export const theme = createTheme({
           padding: '14px 16px',
           borderColor: BORDER,
           '&:focus, &:focus-within': { outline: 'none' },
+          '&.MuiDataGrid-cellCheckbox': { padding: 0, justifyContent: 'center' },
         },
         footerContainer: { borderTopColor: BORDER },
       },

@@ -1,7 +1,7 @@
 generator client {
-  provider = "prisma-client"
-  output   = "../generated/prisma"
-  moduleFormat    = "cjs"
+  provider     = "prisma-client"
+  output       = "../generated/prisma"
+  moduleFormat = "cjs"
 }
 
 datasource db {
@@ -9,10 +9,10 @@ datasource db {
 }
 
 enum Role {
-  ADMIN        // Administrador - privilégios máximos
-  VENDEDOR     // Vendedor - negociações, orçamentos, clientes
-  ATENDENTE    // Atendente - atendimento e qualificação de leads
-  TECNICO      // Técnico - avaliação de dispositivos usados
+  ADMIN
+  VENDEDOR
+  ATENDENTE
+  TECNICO
 }
 
 enum UserStatus {
@@ -21,15 +21,15 @@ enum UserStatus {
 }
 
 enum ClientStatus {
-  LEAD         // Lead - ainda não qualificado
-  ATIVO        // Cliente ativo com negociações
-  INATIVO      // Cliente sem atividade recente
+  LEAD
+  ATIVO
+  INATIVO
 }
 
 enum LeadQualification {
   NAO_QUALIFICADO
   QUALIFICADO
-  ALTA_INTENCAO  // Alta intenção de compra
+  ALTA_INTENCAO
 }
 
 enum LeadOrigin {
@@ -41,25 +41,25 @@ enum LeadOrigin {
 }
 
 model User {
-  id          Int     @id @default(autoincrement())
-  name        String
-  email       String     // unico por indice parcial (WHERE deleted_at IS NULL)
-  password    String     // bcrypt
-  phone       String?
+  id                 Int        @id @default(autoincrement())
+  name               String
+  email              String
+  password           String
+  phone              String?
   role               Role       @default(VENDEDOR)
   status             UserStatus @default(ATIVO)
   mustChangePassword Boolean    @default(false) @map("must_change_password")
   createdAt          DateTime   @default(now()) @map("created_at")
-  updatedAt   DateTime   @updatedAt @map("updated_at")
-  deletedAt    DateTime? @map("deleted_at")
-  anonymizedAt DateTime? @map("anonymized_at")
+  updatedAt          DateTime   @updatedAt @map("updated_at")
+  deletedAt          DateTime?  @map("deleted_at")
+  anonymizedAt       DateTime?  @map("anonymized_at")
 
-  negotiations Negotiation[]
-  erasuresPerformed DataErasureLog[]
-  stockMovements    StockMovement[]
-  quotations        Quotation[]
-  usedDevicesCreated   UsedDevice[] @relation("UsedDeviceCreatedBy")
-  usedDevicesEvaluated UsedDevice[] @relation("UsedDeviceEvaluator")
+  negotiations         Negotiation[]
+  erasuresPerformed    DataErasureLog[]
+  stockMovements       StockMovement[]
+  quotations           Quotation[]
+  usedDevicesCreated   UsedDevice[]     @relation("UsedDeviceCreatedBy")
+  usedDevicesEvaluated UsedDevice[]     @relation("UsedDeviceEvaluator")
 
   @@index([email])
   @@index([deletedAt])
@@ -67,23 +67,23 @@ model User {
 }
 
 model Client {
-  id              String             @id @default(uuid())
-  name            String
-  email           String?
-  phone           String?
-  cpf             String?            // unico por indice parcial (WHERE deleted_at IS NULL)
-  address         String?
-  status          ClientStatus       @default(LEAD)
-  qualification   LeadQualification  @default(NAO_QUALIFICADO)
-  origin          LeadOrigin?
-  notes           String?
-  createdAt       DateTime           @default(now()) @map("created_at")
-  updatedAt       DateTime           @updatedAt @map("updated_at")
-  lastContactAt   DateTime?          @map("last_contact_at")
-  deletedAt       DateTime?          @map("deleted_at")
-  anonymizedAt    DateTime?          @map("anonymized_at")
+  id            String            @id @default(uuid())
+  name          String
+  email         String?
+  phone         String?
+  cpf           String?
+  address       String?
+  status        ClientStatus      @default(LEAD)
+  qualification LeadQualification @default(NAO_QUALIFICADO)
+  origin        LeadOrigin?
+  notes         String?
+  createdAt     DateTime          @default(now()) @map("created_at")
+  updatedAt     DateTime          @updatedAt @map("updated_at")
+  lastContactAt DateTime?         @map("last_contact_at")
+  deletedAt     DateTime?         @map("deleted_at")
+  anonymizedAt  DateTime?         @map("anonymized_at")
 
-  negotiations    Negotiation[]
+  negotiations Negotiation[]
 
   @@index([cpf])
   @@index([deletedAt])
@@ -112,22 +112,22 @@ enum PaymentMethod {
 }
 
 model Negotiation {
-  id          Int               @id @default(autoincrement())
-  clientId    String            @map("client_id")
-  vendedorId  Int?              @map("vendedor_id")
-  status      NegotiationStatus @default(ABERTA)
-  totalValue  Decimal           @default(0) @map("total_value") @db.Decimal(12, 2)
-  notes       String?
-  closedAt    DateTime?         @map("closed_at")
-  createdAt   DateTime          @default(now()) @map("created_at")
-  updatedAt   DateTime          @updatedAt @map("updated_at")
-  deletedAt   DateTime?         @map("deleted_at")
+  id         Int               @id @default(autoincrement())
+  clientId   String            @map("client_id")
+  vendedorId Int?              @map("vendedor_id")
+  status     NegotiationStatus @default(ABERTA)
+  totalValue Decimal           @default(0) @map("total_value") @db.Decimal(12, 2)
+  notes      String?
+  closedAt   DateTime?         @map("closed_at")
+  createdAt  DateTime          @default(now()) @map("created_at")
+  updatedAt  DateTime          @updatedAt @map("updated_at")
+  deletedAt  DateTime?         @map("deleted_at")
 
-  client   Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
-  vendedor User?  @relation(fields: [vendedorId], references: [id], onDelete: SetNull)
-  order    Order?
-  items    NegotiationItem[]
-  quotations Quotation[]
+  client      Client            @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  vendedor    User?             @relation(fields: [vendedorId], references: [id], onDelete: SetNull)
+  order       Order?
+  items       NegotiationItem[]
+  quotations  Quotation[]
   usedDevices UsedDevice[]
 
   @@index([clientId])
@@ -136,23 +136,19 @@ model Negotiation {
 }
 
 model Order {
-  id            Int         @id @default(autoincrement())
-  negotiationId Int            @unique @map("negotiation_id")
-  code          String
-  status        OrderStatus    @default(EM_NEGOCIACAO)
-  paymentMethod PaymentMethod? @map("payment_method")
-  totalValue    Decimal     @default(0) @map("total_value") @db.Decimal(12, 2)
-  notes         String?
-  createdAt     DateTime    @default(now()) @map("created_at")
-  updatedAt     DateTime    @updatedAt @map("updated_at")
-  // Marca quando o Pedido entrou na situação atual (RN13). Gravado em convert,
-  // approve e reopen. Não usar createdAt (reconversão reaproveita a linha) nem
-  // updatedAt. Backfill inicial = updatedAt (um Pedido nunca é editado, só muda
-  // de situação — spec 005 §8).
-  statusChangedAt DateTime  @default(now()) @map("status_changed_at")
-  deletedAt     DateTime?   @map("deleted_at")
+  id              Int            @id @default(autoincrement())
+  negotiationId   Int            @unique @map("negotiation_id")
+  code            String
+  status          OrderStatus    @default(EM_NEGOCIACAO)
+  paymentMethod   PaymentMethod? @map("payment_method")
+  totalValue      Decimal        @default(0) @map("total_value") @db.Decimal(12, 2)
+  notes           String?
+  createdAt       DateTime       @default(now()) @map("created_at")
+  updatedAt       DateTime       @updatedAt @map("updated_at")
+  statusChangedAt DateTime       @default(now()) @map("status_changed_at")
+  deletedAt       DateTime?      @map("deleted_at")
 
-  negotiation Negotiation @relation(fields: [negotiationId], references: [id], onDelete: Cascade)
+  negotiation    Negotiation     @relation(fields: [negotiationId], references: [id], onDelete: Cascade)
   stockMovements StockMovement[]
 
   @@index([deletedAt])
@@ -173,7 +169,7 @@ model DataErasureLog {
   id            Int            @id @default(autoincrement())
   subject       ErasureSubject
   subjectId     String         @map("subject_id")
-  subjectLabel  String         @map("subject_label") // rotulo nao identificavel, nunca o nome do titular
+  subjectLabel  String         @map("subject_label")
   action        ErasureAction
   reason        String?
   performedById Int?           @map("performed_by_id")
@@ -185,8 +181,6 @@ model DataErasureLog {
   @@map("data_erasure_logs")
 }
 
-// Catálogo de Produtos (UC6 / spec 009). Os valores de ProductCategory são os
-// seis do UC6 §2.1, item 4.
 enum ProductCategory {
   IPHONE
   IPAD
@@ -206,8 +200,6 @@ enum StockMovementType {
   SAIDA
 }
 
-// Forma do desconto do item (ADR 0015): guarda a intenção, não o resultado.
-// Sem desconto é VALOR com número zero.
 enum DiscountType {
   PERCENTUAL
   VALOR
@@ -216,12 +208,10 @@ enum DiscountType {
 model Product {
   id          String          @id @default(uuid())
   name        String
-  sku         String          // unico por indice parcial (WHERE deleted_at IS NULL), gravado normalizado
+  sku         String
   description String?
   category    ProductCategory
   price       Decimal         @default(0) @db.Decimal(12, 2)
-  // Saldo denormalizado: só muda junto de um StockMovement, na mesma transação
-  // (ADR 0013). Nenhum update de produto escreve nesta coluna.
   stock       Int             @default(0)
   status      ProductStatus   @default(ATIVO)
   createdAt   DateTime        @default(now()) @map("created_at")
@@ -237,25 +227,17 @@ model Product {
   @@map("products")
 }
 
-// Um Produto dentro de uma Negociação (spec 010). Guarda a quantidade e o
-// preço praticado, copiado do Produto na inclusão e nunca atualizado depois
-// (RI4) — mudar o preço no catálogo não retroage nos itens já gravados. Um
-// Produto aparece no máximo uma vez por Negociação entre os não excluídos:
-// índice único parcial, adicionado à mão na migration (RI3), no mesmo padrão
-// de products_sku_unique_active (ADR 0008).
 model NegotiationItem {
-  id            Int       @id @default(autoincrement())
-  negotiationId Int       @map("negotiation_id")
-  productId     String    @map("product_id")
+  id            Int          @id @default(autoincrement())
+  negotiationId Int          @map("negotiation_id")
+  productId     String       @map("product_id")
   quantity      Int
-  unitPrice     Decimal   @map("unit_price") @db.Decimal(12, 2)
-  // Número informado: percentual (0–100) ou reais, conforme discountType. O
-  // desconto em R$ e o subtotal são derivados no service, nunca guardados.
+  unitPrice     Decimal      @map("unit_price") @db.Decimal(12, 2)
   discountType  DiscountType @default(VALOR) @map("discount_type")
   discountValue Decimal      @default(0) @map("discount_value") @db.Decimal(12, 2)
-  createdAt     DateTime  @default(now()) @map("created_at")
-  updatedAt     DateTime  @updatedAt @map("updated_at")
-  deletedAt     DateTime? @map("deleted_at")
+  createdAt     DateTime     @default(now()) @map("created_at")
+  updatedAt     DateTime     @updatedAt @map("updated_at")
+  deletedAt     DateTime?    @map("deleted_at")
 
   negotiation Negotiation @relation(fields: [negotiationId], references: [id], onDelete: Cascade)
   product     Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
@@ -266,7 +248,6 @@ model NegotiationItem {
   @@map("negotiation_items")
 }
 
-// Registro de um fato ocorrido: nunca editado, nunca apagado fisicamente.
 model StockMovement {
   id        String            @id @default(uuid())
   productId String            @map("product_id")
@@ -274,15 +255,11 @@ model StockMovement {
   quantity  Int
   note      String?
   userId    Int?              @map("user_id")
-  // Vínculo com o Pedido que originou a baixa/devolução de venda (specs 010/11
-  // e 010/14). Nulo no movimento manual. SetNull: o histórico de estoque não
-  // pode sumir se o Pedido for excluído (ADR 0013 continua valendo).
   orderId   Int?              @map("order_id")
   createdAt DateTime          @default(now()) @map("created_at")
   deletedAt DateTime?         @map("deleted_at")
 
   product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
-  // SetNull preserva o histórico quando o autor é excluído, como Negotiation.vendedorId.
   user    User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
   order   Order?  @relation(fields: [orderId], references: [id], onDelete: SetNull)
 
@@ -292,10 +269,6 @@ model StockMovement {
   @@map("stock_movements")
 }
 
-// Configuração da loja (spec 011): uma única linha, id fixo 1, garantida pelo
-// seed. Os textos saem no cabeçalho de todo Orçamento; a validade padrão
-// preenche a validade sugerida na emissão (RQ6). Tabela tipada de propósito,
-// não um depósito chave-valor.
 model CompanySettings {
   id                  Int      @id @default(1)
   name                String
@@ -308,8 +281,6 @@ model CompanySettings {
   @@map("company_settings")
 }
 
-// Taxa de parcelamento no cartão de crédito, de 1x a 12x (spec 011). Sempre
-// 12 linhas, garantidas pelo seed com 0% e reescritas em bloco (RS2).
 model InstallmentRate {
   id           Int      @id @default(autoincrement())
   installments Int      @unique
@@ -319,12 +290,6 @@ model InstallmentRate {
   @@map("installment_rates")
 }
 
-// Orçamento emitido (spec 011 / ADR 0017): a foto de uma simulação entregue ao
-// Cliente. Imutável — sem situação, sem deletedAt, sem rota de edição (RQ8) —
-// e some junto com a Negociação pela FK. Uma Negociação tem zero ou muitos
-// (RQ9), por isso negotiationId não é @unique. Não guarda nome nem CPF do
-// Cliente: o documento lê pela Negociação, e a anonimização LGPD vale sem
-// código novo. Valor da parcela não é guardado: deriva do total com juros.
 model Quotation {
   id                Int      @id @default(autoincrement())
   negotiationId     Int      @map("negotiation_id")
@@ -337,9 +302,8 @@ model Quotation {
   authorId          Int?     @map("author_id")
   createdAt         DateTime @default(now()) @map("created_at")
 
-  negotiation Negotiation     @relation(fields: [negotiationId], references: [id], onDelete: Cascade)
-  // SetNull preserva o Orçamento quando o autor é excluído, como StockMovement.userId.
-  author      User?           @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  negotiation Negotiation        @relation(fields: [negotiationId], references: [id], onDelete: Cascade)
+  author      User?              @relation(fields: [authorId], references: [id], onDelete: SetNull)
   items       QuotationItem[]
   tradeIns    QuotationTradeIn[]
 
@@ -347,10 +311,6 @@ model Quotation {
   @@map("quotations")
 }
 
-// Item do orçamento: espelha o NegotiationItem no momento da emissão. Preço
-// praticado e desconto são copiados, nunca referenciados nem recalculados do
-// catálogo (mesmo princípio da ADR 0015). Nome e código do Produto são lidos
-// do catálogo, como no item da Negociação (RI2).
 model QuotationItem {
   id            Int          @id @default(autoincrement())
   quotationId   Int          @map("quotation_id")
@@ -361,8 +321,6 @@ model QuotationItem {
   discountValue Decimal      @map("discount_value") @db.Decimal(12, 2)
 
   quotation Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
-  // Restrict: apagar o Produto fisicamente não pode tirar linha de um
-  // Orçamento já emitido (RQ8). O catálogo só exclui logicamente.
   product   Product   @relation(fields: [productId], references: [id], onDelete: Restrict)
 
   @@index([quotationId])
@@ -370,11 +328,6 @@ model QuotationItem {
   @@map("quotation_items")
 }
 
-// Aparelho na troca do orçamento (spec 007, RD12): espelha o aparelho AVALIADO
-// no momento da emissão, como QuotationItem espelha o item. Modelo, série e
-// valor de troca são copiados: reavaliar ou remover o aparelho depois não muda
-// o papel emitido (ADR 0017). A referência ao aparelho de origem é só
-// rastreabilidade — SetNull, e o Orçamento nunca depende dela. Sem deletedAt.
 model QuotationTradeIn {
   id           Int     @id @default(autoincrement())
   quotationId  Int     @map("quotation_id")
@@ -391,9 +344,6 @@ model QuotationTradeIn {
   @@map("quotation_trade_ins")
 }
 
-// Resultado da Avaliação do aparelho usado (spec 007). Nasce AGUARDANDO; avaliar
-// e recusar se sobrescrevem enquanto a Negociação está Aberta, e não existe
-// "voltar para aguardando" (RD8).
 enum EvaluationStatus {
   AGUARDANDO
   AVALIADO
@@ -407,13 +357,6 @@ enum DeviceCondition {
   RUIM
 }
 
-// Aparelho usado que o Cliente oferece como parte do pagamento (spec 007 / ADR
-// 0018). Só nasce dentro de uma Negociação (RD1): zero ou muitos por
-// Negociação, por isso negotiationId não é @unique. A série é gravada
-// normalizada, como o sku, e pode repetir — o aparelho volta à loja (RD3) —
-// então o índice dela é simples, não único. Os campos da avaliação ficam nulos
-// enquanto aguarda. "Recebido" e o Saldo a pagar não são gravados: derivam da
-// situação da Negociação e dos valores avaliados.
 model UsedDevice {
   id               Int              @id @default(autoincrement())
   negotiationId    Int              @map("negotiation_id")
@@ -432,10 +375,9 @@ model UsedDevice {
   updatedAt        DateTime         @updatedAt @map("updated_at")
   deletedAt        DateTime?        @map("deleted_at")
 
-  negotiation Negotiation @relation(fields: [negotiationId], references: [id], onDelete: Cascade)
-  // SetNull preserva o aparelho quando o usuário é excluído, como StockMovement.userId.
-  evaluator   User?       @relation("UsedDeviceEvaluator", fields: [evaluatorId], references: [id], onDelete: SetNull)
-  createdBy   User?       @relation("UsedDeviceCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  negotiation       Negotiation        @relation(fields: [negotiationId], references: [id], onDelete: Cascade)
+  evaluator         User?              @relation("UsedDeviceEvaluator", fields: [evaluatorId], references: [id], onDelete: SetNull)
+  createdBy         User?              @relation("UsedDeviceCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   quotationTradeIns QuotationTradeIn[]
 
   @@index([negotiationId])

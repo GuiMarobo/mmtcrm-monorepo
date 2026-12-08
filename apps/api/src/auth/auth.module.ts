@@ -13,8 +13,6 @@ import { JwtStrategy } from './strategies/jwt.strategy';
     JwtModule.register({
       secret: process.env.JWT_SECRET ?? 'fallback-secret',
       signOptions: {
-        // A env chega como string solta; o tipo do jsonwebtoken exige o
-        // formato do pacote ms ('7d', '12h'), que só é validado na assinatura.
         expiresIn: (process.env.JWT_EXPIRES_IN ??
           '7d') as JwtSignOptions['expiresIn'],
       },

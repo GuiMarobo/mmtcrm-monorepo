@@ -28,9 +28,6 @@ import {
 } from './dto/list-used-devices-query.dto';
 import { UsedDevicesService } from './used-devices.service';
 
-// Spec 007: o lado do Vendedor (o aparelho nasce e é mantido dentro da
-// Negociação) é de ADMIN e VENDEDOR; o lado do Técnico (fila e avaliação), de
-// ADMIN e TECNICO. Por isso o @Roles fica em cada rota.
 @ApiBearerAuth()
 @Controller()
 export class UsedDevicesController {

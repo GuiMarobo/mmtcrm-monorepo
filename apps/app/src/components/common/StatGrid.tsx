@@ -40,7 +40,11 @@ interface StatProps {
 
 export function Stat({ label, value, hint }: StatProps) {
   return (
-    <Box sx={{ p: '18px 22px' }}>
+    <Box
+      role="group"
+      aria-label={typeof label === 'string' ? label : undefined}
+      sx={{ p: '18px 22px' }}
+    >
       <Typography sx={{ color: 'text.disabled', fontSize: 12.5, fontWeight: 500 }}>
         {label}
       </Typography>

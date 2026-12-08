@@ -67,16 +67,10 @@ type NegotiationRow = Prisma.NegotiationGetPayload<{
   select: typeof negotiationSelect;
 }>;
 
-// UC3 §4.1 / UC6 §7: o detalhe carrega os itens — a lista (quadro, Pipeline)
-// continua enxuta e não os traz.
 const negotiationDetailSelect = {
   ...negotiationSelect,
   items: negotiationItemsSelect,
-  // RI8/RI9: conta também os itens excluídos — só quem nunca teve item
-  // ainda guarda o valor informado; já tendo tido, ele não volta.
   _count: { select: { items: true } },
-  // Spec 007: só o que o Saldo a pagar precisa. A lista da aba Troca vem de
-  // GET /negotiations/:id/used-devices.
   usedDevices: {
     where: NOT_DELETED,
     select: { evaluationStatus: true, estimatedValue: true },
@@ -92,11 +86,9 @@ type ItemProduct = { name: string; sku: string; deletedAt: Date | null };
 const productLabel = (product: Pick<ItemProduct, 'name' | 'sku'>) =>
   `Produto ${product.name} (${product.sku})`;
 
-// RI5: quantidade é inteiro >= 1. O teto técnico da coluna fica no DTO.
 const isValidQuantity = (quantity: number) =>
   Number.isInteger(quantity) && quantity >= 1;
 
-// ADR 0015: item sem desconto é gravado como forma Valor, número zero.
 const discountOf = (
   item: CreateNegotiationItemDto,
 ): { discountType: DiscountType; discountValue: number } => ({
@@ -104,8 +96,6 @@ const discountOf = (
   discountValue: item.discountValue ?? 0,
 });
 
-// RI5: percentual entre 0 e 100; desconto em reais >= 0. O teto "nunca maior
-// que a linha" depende do preço e é conferido depois de precificar.
 const discountRangeError = (item: CreateNegotiationItemDto) => {
   const { discountType, discountValue } = discountOf(item);
   if (discountType === 'PERCENTUAL') {
@@ -118,8 +108,6 @@ const discountRangeError = (item: CreateNegotiationItemDto) => {
 
 type PricedItem = ItemPricingInput & { productId: string };
 
-// A maquina de estados da spec 001 tem exatamente estas quatro arestas.
-// Converter em pedido e o que torna a negociacao GANHA; nao existe "concluir".
 const ALLOWED_TRANSITIONS: Record<NegotiationStatus, NegotiationStatus[]> = {
   ABERTA: ['GANHA', 'PERDIDA'],
   GANHA: ['ABERTA'],
@@ -138,8 +126,6 @@ export class NegotiationsService {
     return {
       ...rest,
       totalValue: Number(negotiation.totalValue),
-      // O pedido so acompanha negociacao excluida logicamente; fora disso nunca
-      // vem marcado. O guarda existe para o contrato nao mentir se vier.
       order:
         order && !order.deletedAt
           ? {
@@ -157,9 +143,6 @@ export class NegotiationsService {
     const { items, _count, usedDevices, ...rest } = negotiation;
     const response = this.toResponse(rest);
     const balance = amountDue(negotiation.totalValue, usedDevices);
-    // Antiga ou importada: a tela mostra o valor informado só para leitura e
-    // avisa que o primeiro item o substitui. Com R$ 0,00 (Negociação nova
-    // criada vazia) não há o que preservar.
     const informedValue =
       _count.items === 0 && response.totalValue > 0
         ? response.totalValue
@@ -181,8 +164,6 @@ export class NegotiationsService {
     }
   }
 
-  // Só o caminho de recusa lê o Produto sem filtro: a mensagem nomeia o
-  // Produto e diz o motivo, mesmo que ele esteja descontinuado ou excluído.
   private findItemProduct(tx: Prisma.TransactionClient, productId: string) {
     return tx.product.findFirst({
       where: { id: productId },
@@ -204,9 +185,6 @@ export class NegotiationsService {
     );
   }
 
-  // RI3/RI5: um Produto não aparece duas vezes no mesmo envio, toda
-  // quantidade é inteiro >= 1 e todo desconto está na faixa da sua forma —
-  // vale para itens novos e já gravados.
   private async assertValidItems(
     tx: Prisma.TransactionClient,
     items: CreateNegotiationItemDto[],
@@ -247,10 +225,6 @@ export class NegotiationsService {
     }
   }
 
-  // RI5: o desconto nunca deixa o subtotal negativo. Conferido sobre a lista
-  // final já precificada e antes de qualquer escrita, para recusar sem gravar
-  // nada — inclusive um item mantido cuja quantidade caiu abaixo de um
-  // desconto em R$.
   private async assertDiscountsWithinLine(
     tx: Prisma.TransactionClient,
     items: PricedItem[],
@@ -266,10 +240,6 @@ export class NegotiationsService {
     }
   }
 
-  // RI6: o VENDEDOR não passa de 15% de percentual efetivo nos itens que ele
-  // incluiu ou alterou nesta gravação — quem chama passa só esses. Os demais
-  // (ex.: 20% dado antes por um ADMIN) não são conferidos, e remover nunca é
-  // barrado porque item removido não chega aqui. ADMIN não tem limite.
   private async assertWithinDiscountLimit(
     tx: Prisma.TransactionClient,
     touched: PricedItem[],
@@ -288,10 +258,6 @@ export class NegotiationsService {
     }
   }
 
-  // RI2/RI3: valida a lista recebida e copia o preço praticado de cada Produto
-  // ativo e não excluído. tx: a mesma transação da escrita dos itens, para que
-  // a checagem de status/existência não fique defasada entre a leitura e a
-  // gravação.
   private async buildItemsData(
     tx: Prisma.TransactionClient,
     items: CreateNegotiationItemDto[],
@@ -308,7 +274,6 @@ export class NegotiationsService {
     });
     const productById = new Map(products.map((p) => [p.id, p]));
 
-    // RI2: explica por que o Produto ficou fora da consulta acima.
     const unavailable = items.find((item) => !productById.has(item.productId));
     if (unavailable) {
       await this.rejectItem(
@@ -327,24 +292,12 @@ export class NegotiationsService {
     }));
   }
 
-  // RI7: soma dos subtotais dos itens não excluídos, já com desconto. Soma em
-  // centavos (inteiro) para não acumular erro de ponto flutuante entre itens,
-  // e só volta a reais no fim.
   private sumSubtotals(items: ItemPricingInput[]) {
     return fromCents(
       items.reduce((total, item) => total + priceItem(item).subtotalCents, 0),
     );
   }
 
-  // RI3/RI4/RI9/RI10: compara a lista recebida com os itens não excluídos já
-  // gravados, por Produto. Novo copia o preço na hora; mesma quantidade e
-  // mesmo desconto não é regravado (preço preservado); quantidade ou desconto
-  // alterado atualiza só esses campos — a forma e o número são regravados como
-  // informados, então um % continua % e um R$ continua R$ (ADR 0015); o que
-  // saiu da lista é excluído logicamente. Devolve o novo
-  // totalValue quando há algo a recalcular, ou undefined quando a Negociação
-  // nunca teve itens e continua sem eles (RI8: o valor informado fica como
-  // está).
   private async syncItems(
     tx: Prisma.TransactionClient,
     negotiationId: number,
@@ -388,9 +341,6 @@ export class NegotiationsService {
         );
       });
 
-    // RI2: item de Produto excluído do catálogo só pode ser mantido como está
-    // ou removido. Confere antes de qualquer escrita, para recusar sem gravar
-    // nada. Descontinuado não entra aqui: continua alterável.
     const frozen = changed.find(({ existing }) => existing.product.deletedAt);
     if (frozen) {
       throw new BadRequestException(
@@ -455,11 +405,6 @@ export class NegotiationsService {
     return negotiation;
   }
 
-  // Cliente anonimizado (LGPD): o cadastro pessoal e imutavel e nenhuma
-  // Negociacao nova pode ser aberta ou transferida para ele. As transicoes e a
-  // edicao de uma Negociacao existente NAO passam por aqui — a anonimizacao nao
-  // congela o ciclo comercial (RN12 / ADR 0012). So `create` e a troca de
-  // clientId chamam este guarda.
   private async ensureClientEditable(clientId: string) {
     const client = await this.prisma.client.findFirst({
       where: { ...NOT_DELETED, id: clientId },
@@ -482,9 +427,6 @@ export class NegotiationsService {
     }
   }
 
-  // RI4/RI7: dentro da mesma transação, valida e precifica os itens, soma o
-  // total e cria a Negociação com os dois já resolvidos — o total nunca
-  // existe sem os itens que o explicam.
   async create(
     dto: CreateNegotiationDto,
     vendedorId: number,
@@ -533,8 +475,6 @@ export class NegotiationsService {
     return this.toDetailResponse(negotiation);
   }
 
-  // RI7: o total é recalculado e gravado na mesma transação da escrita dos
-  // itens — nunca em dois passos separados.
   async replace(id: number, dto: ReplaceNegotiationDto, actorRole: RoleEnum) {
     const current = await this.ensureExists(id);
     this.ensureOpen(current);
@@ -588,7 +528,6 @@ export class NegotiationsService {
         where: { ...NOT_DELETED, negotiationId: id },
         data: { deletedAt },
       });
-      // RD14: os aparelhos na troca saem junto, com a mesma marca.
       await tx.usedDevice.updateMany({
         where: { ...NOT_DELETED, negotiationId: id },
         data: { deletedAt },
@@ -612,10 +551,6 @@ export class NegotiationsService {
     return this.toResponse(updated);
   }
 
-  // RD11: a troca precisa estar resolvida antes de virar Pedido — nenhum
-  // aparelho aguardando avaliação e o Saldo a pagar não negativo. Roda dentro
-  // da transação da conversão, antes de qualquer escrita, para recusar sem
-  // gravar nada. Recusado não bloqueia: já conta zero no saldo.
   private async assertTradeInsAllowConversion(
     tx: Prisma.TransactionClient,
     id: number,
@@ -623,8 +558,6 @@ export class NegotiationsService {
     const devices = await findTradeIns(tx, id);
     assertNoPendingTradeIn(devices, 'converter');
 
-    // O total é relido pela transação: uma edição de itens concorrente não
-    // deixa passar um saldo que ficou negativo.
     const current = await tx.negotiation.findFirst({
       where: { ...NOT_DELETED, id },
       select: { totalValue: true },
@@ -635,15 +568,10 @@ export class NegotiationsService {
 
   async convert(id: number, paymentMethod: PaymentMethodEnum, userId: number) {
     const negotiation = await this.ensureExists(id);
-    // RN12: converter não passa por `ensureClientEditable` — a anonimização não
-    // congela o ciclo. O Cliente vem no próprio select da Negociação.
     const client = negotiation.client;
     this.assertTransition(negotiation.status, 'GANHA');
 
     const closedAt = new Date();
-    // D2/RN1: o Pedido nasce EM_NEGOCIACAO ("Aguardando Pagamento"). O faturamento
-    // do Cliente só sobe quando alguém aprova a compra (RN6) — converter deixa de
-    // faturar na hora. statusChangedAt marca a entrada na situação (RN13).
     const statusChangedAt = new Date();
 
     await this.prisma.$transaction(async (tx) => {
@@ -660,8 +588,6 @@ export class NegotiationsService {
         },
       });
 
-      // RB3: item de Produto excluído não baixa estoque de algo que não existe
-      // mais — o VENDEDOR remove o item antes. Só descontinuado converte normal.
       const deletedProductItem = items.find((item) => item.product.deletedAt);
       if (deletedProductItem) {
         throw new ConflictException(
@@ -669,9 +595,6 @@ export class NegotiationsService {
         );
       }
 
-      // RB3/RI10: zero itens vivos só converte se a Negociação nunca teve item
-      // (legado, importação). Itens excluídos marcam que já teve — convertê-la
-      // geraria um Pedido vazio.
       if (items.length === 0) {
         const everHadItems =
           (await tx.negotiationItem.count({
@@ -684,9 +607,6 @@ export class NegotiationsService {
         }
       }
 
-      // RB2: todos os itens são conferidos antes de gravar qualquer coisa, para
-      // a recusa nomear o Produto. A baixa condicional de `recordStockMovement`
-      // continua sendo a guarda contra corrida entre esta leitura e a escrita.
       const shortItem = items.find(
         (item) => item.quantity > item.product.stock,
       );
@@ -699,9 +619,6 @@ export class NegotiationsService {
         );
       }
 
-      // upsert, e nao create: reabrir preserva o pedido como DESISTENCIA, entao
-      // reconverter reaproveita a mesma linha em vez de colidir com o @unique
-      // (RN4), devolvendo-a para EM_NEGOCIACAO.
       const order = await tx.order.upsert({
         where: { negotiationId: id },
         create: {
@@ -722,10 +639,6 @@ export class NegotiationsService {
         select: { id: true },
       });
 
-      // RB1 / ADR 0016: baixa de venda — uma Saída por item não excluído,
-      // ligada ao Pedido e com o autor da conversão, pelo mesmo caminho do
-      // movimento manual (ADR 0013). Negociação sem itens desde sempre não mexe
-      // no estoque.
       for (const item of items) {
         await this.products.recordStockMovement(tx, {
           productId: item.productId,
@@ -741,7 +654,6 @@ export class NegotiationsService {
         data: { status: 'GANHA', closedAt },
       });
 
-      // Invariante do dominio: cliente com faturamento e, por definicao, ATIVO.
       if (client.status !== 'ATIVO') {
         await tx.client.update({
           where: { id: client.id },
@@ -759,9 +671,6 @@ export class NegotiationsService {
 
     const wasWon = negotiation.status === 'GANHA';
 
-    // RN11/D10: reabrir tira do faturamento uma venda já paga. Com o Pedido em
-    // COMPRA_APROVADA isso é exclusivo do ADMIN — o VENDEDOR só reabre enquanto
-    // o Pedido está EM_NEGOCIACAO. A máquina de estados não muda: só quem dispara.
     if (
       negotiation.order?.status === 'COMPRA_APROVADA' &&
       actorRole !== RoleEnum.ADMIN
@@ -773,18 +682,11 @@ export class NegotiationsService {
 
     await this.prisma.$transaction(async (tx) => {
       if (wasWon) {
-        // RN3: reabrir desfaz o Pedido a partir de EM_NEGOCIACAO ou de
-        // COMPRA_APROVADA. Sem filtro de status: os dois viram DESISTENCIA.
         await tx.order.updateMany({
           where: { ...NOT_DELETED, negotiationId: id },
           data: { status: 'DESISTENCIA', statusChangedAt: new Date() },
         });
 
-        // RB4/RB5 (ADR 0016): devolução de venda — uma Entrada por item não
-        // excluído, espelhando a Saída da conversão (os itens não mudam
-        // enquanto GANHA), ligada ao Pedido e com o autor da reabertura.
-        // Alcança Produto excluído depois da conversão, para o saldo continuar
-        // batendo com os movimentos (ADR 0013). PERDIDA nunca baixou (RB6).
         const items = await tx.negotiationItem.findMany({
           where: { ...NOT_DELETED, negotiationId: id },
           select: { productId: true, quantity: true },

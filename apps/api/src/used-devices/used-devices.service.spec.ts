@@ -35,8 +35,6 @@ const negotiationRow = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-// Aparelho como o banco o devolve pelo select do service: os campos da
-// avaliação nulos enquanto aguarda.
 const deviceRow = (overrides: Record<string, unknown> = {}) => ({
   id: 9,
   negotiationId: 3,
@@ -77,8 +75,6 @@ type FindManyArg = {
   orderBy: unknown;
 };
 
-// Aparelho como a fila o lê: com o Cliente, o Vendedor e a situação da
-// Negociação, e nada dos itens nem dos valores dela (RD16).
 const queueRow = (overrides: Record<string, unknown> = {}) =>
   deviceRow({
     negotiation: {
@@ -823,8 +819,6 @@ describe('UsedDevicesService', () => {
 
       const result = await service.summary();
 
-      // Recusado, aguardando, Negociação perdida ou reaberta (ABERTA), fora
-      // do mês e excluído ficam fora pelo filtro.
       const arg = callArg<AggregateArg>(prisma.usedDevice.aggregate);
       expect(arg.where).toEqual({
         deletedAt: null,
@@ -854,7 +848,6 @@ describe('UsedDevicesService', () => {
     });
   });
 
-  // A autorização é do RolesGuard global, a partir do @Roles do controller.
   describe('perfis', () => {
     const guard = new RolesGuard(new Reflector());
 

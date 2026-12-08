@@ -19,9 +19,6 @@ import { UpdateProductDto } from './dto/update-product.dto';
 import { UpdateProductPriceDto } from './dto/update-product-price.dto';
 import { ProductsService } from './products.service';
 
-// RP10: consultar o catálogo é do ADMIN e do VENDEDOR; manter o catálogo é só do
-// ADMIN, por @Roles na rota. ATENDENTE e TECNICO não entram em nenhuma das duas
-// — mesma sobreposição usada em clients.controller.ts.
 @ApiBearerAuth()
 @Roles(RoleEnum.ADMIN, RoleEnum.VENDEDOR)
 @Controller('products')

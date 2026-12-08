@@ -3,9 +3,6 @@ import { Prisma } from '../../generated/prisma/client';
 import { NOT_DELETED } from '../prisma/prisma.service';
 import { AmountDue, amountDue, Numeric } from './amount-due';
 
-// RD11/RD12: converter em Pedido e emitir Orçamento esperam a troca resolvida
-// — nenhum aparelho aguardando avaliação e o Saldo a pagar não negativo. As
-// duas recusas são a mesma regra; muda só a ação nomeada na mensagem.
 export const findTradeIns = (
   tx: Prisma.TransactionClient,
   negotiationId: number,
@@ -35,7 +32,6 @@ export function assertNoPendingTradeIn(devices: TradeIn[], action: string) {
   }
 }
 
-// A loja não paga o Cliente: troca maior que a compra é recusada.
 export function assertAmountDueNotNegative(
   totalValue: Numeric,
   devices: TradeIn[],

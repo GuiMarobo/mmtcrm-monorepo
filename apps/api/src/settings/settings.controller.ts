@@ -6,8 +6,6 @@ import { ReplaceCompanySettingsDto } from './dto/replace-company-settings.dto';
 import { ReplaceInstallmentRatesDto } from './dto/replace-installment-rates.dto';
 import { SettingsService } from './settings.service';
 
-// RS1: a configuração é lida por ADMIN e VENDEDOR (o VENDEDOR precisa das taxas
-// para simular o parcelamento) e escrita só pelo ADMIN, por @Roles na rota.
 @ApiBearerAuth()
 @Roles(RoleEnum.ADMIN, RoleEnum.VENDEDOR)
 @Controller('settings')

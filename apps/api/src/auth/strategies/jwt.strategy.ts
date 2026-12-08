@@ -11,8 +11,6 @@ export interface JwtPayload {
   mustChangePassword: boolean;
 }
 
-// O que o Passport pendura em req.user depois do validate(). Os guards leem
-// daqui em vez de receber any da Request do Express.
 export interface AuthenticatedUser {
   id: number;
   email: string;
